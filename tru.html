@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Smart Expense Tracker Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+:root {
+  --bg-color: #cce0ff;
+  --card-color: #ffffff;
+  --text-color: #000000;
+  --primary: #3366ff;
+}
+body {
+  background: var(--bg-color);
+  color: var(--text-color);
+  font-family: 'Segoe UI', sans-serif;
+  display: flex;
+  min-height: 100vh;
+}
+.sidebar {
+  width: 220px;
+  background: var(--card-color);
+  padding: 25px;
+}
+.sidebar h2 { margin-bottom: 25px; color: var(--primary); font-size: 22px; }
+.sidebar ul { list-style: none; padding: 0; }
+.sidebar ul li { padding: 12px 8px; border-radius: 8px; cursor: pointer; transition: 0.3s; }
+.sidebar ul li:hover { background: var(--primary); color: white; }
+.main { flex: 1; padding: 25px; overflow-y:auto; }
+.topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+.toggle-btn { background: var(--primary); color: white; padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; }
+.card { background: var(--card-color); padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-bottom: 20px; }
+.form { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.form input, .form select, .form button { padding: 10px; font-size: 14px; border-radius: 8px; border: 1px solid #ddd; flex: 1; }
+.form button { background: var(--primary); color: white; border: none; cursor: pointer; transition: 0.3s; }
+.form button:hover { background: #254eda; }
+.expense-item, .debt-item { display: flex; justify-content: space-between; background: #f0f8ff; padding: 12px; border-radius: 8px; margin-bottom: 8px; }
+.debt-item.upcoming { border-left: 4px solid #ff9933; }
+canvas { display: block; margin: 20px auto; width:200px !important; height:200px !important; } 
+table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+th, td { border:1px solid #ddd; padding:8px; text-align:center; }
+th { background: var(--primary); color:white; }
+.hidden { display: none; }
+.section-title { font-size:18px; margin-bottom:8px; color: var(--primary);}
+.payment-btn { flex:1; padding:12px; border:none; border-radius:8px; background:#22c55e; color:white; cursor:pointer; transition:0.3s;}
+.payment-btn:hover { background:#16a34a; }
+</style>
+</head>
+
+<body>
+<div class="sidebar">
+  <h2>Smart Tracker</h2>
+  <ul>
+    <li onclick="showSection('home')">Home</li>
+    <li onclick="showSection('expenses')">Expenses</li>
+    <li onclick="showSection('income')">Income</li>
+    <li onclick="showSection('debts')">Debts</li>
+    <li onclick="showSection('payment')">Payments</li>
+    <li onclick="showSection('report')">Monthly Report</li>
+  </ul>
+</div>
+
+<div class="main">
+  <div class="topbar">
+    <h1>Dashboard</h1>
+    <button class="toggle-btn" onclick="toggleDarkMode()">Toggle Theme</button>
+  </div>
+
+  <!-- HOME -->
+  <div id="home" class="section">
+    <div class="card">
+      <h2 class="section-title">Option 1: The Emotional Hook</h2>
+      <p>"Where did my money go?"</p>
+      <p>You work hard for your money—it shouldn't feel like it’s escaping through a hole in your wallet.</p>
+      <p>Introducing Smart Tracker — the effortless way to turn guesswork into control.</p>
+    </div>
+    <div class="card">
+      <h2 class="section-title">Option 2: Action-Oriented Pitch</h2>
+      <p>Stop just spending money. Start directing it.</p>
+      <p>Smart Tracker is your personal financial analyst in your pocket — track, analyze, and grow.</p>
+    </div>
+    <div class="card">
+      <h2 class="section-title">Option 3: Minimalist Approach</h2>
+      <p>Financial peace of mind should be simple. Smart Tracker strips away the noise for clarity and control.</p>
+    </div>
+  </div>
+
+  <!-- EXPENSES -->
+  <div id="expenses" class="section hidden card">
+    <h2>Add Expense</h2>
+    <div class="form">
+      <input type="number" id="amount" placeholder="Amount (₹)">
+      <select id="category">
+        <option value="Food">Food</option>
+        <option value="Travel">Travel</option>
+        <option value="Shopping">Shopping</option>
+        <option value="Bills">Bills</option>
+        <option value="Other">Other</option>
+      </select>
+      <input type="text" id="note" placeholder="Note">
+      <button onclick="addExpense()">Add</button>
+    </div>
+    <div id="expenseList"></div>
+    <canvas id="expenseChart"></canvas>
+  </div>
+
+  <!-- INCOME -->
+  <div id="income" class="section hidden card">
+    <h2>Record Income & Distribution</h2>
+    <div class="form">
+      <input type="number" id="incomeVal" placeholder="Enter Income">
+      <input type="number" id="needsRatio" placeholder="Needs %" value="50">
+      <input type="number" id="wantsRatio" placeholder="Wants %" value="30">
+      <input type="number" id="savingsRatio" placeholder="Savings %" value="20">
+      <button onclick="calculateIncome()">Distribute</button>
+    </div>
+    <canvas id="incomeChart"></canvas>
+    <table id="incomeTable"></table>
+  </div>
+
+  <!-- DEBTS -->
+  <div id="debts" class="section hidden card">
+    <h2>Debts / Important Payments</h2>
+    <div class="form">
+      <input type="text" id="debtName" placeholder="Name">
+      <input type="number" id="debtAmount" placeholder="Amount">
+      <input type="date" id="debtDate">
+      <button onclick="addDebt()">Add</button>
+    </div>
+    <div id="debtList"></div>
+  </div>
+
+  <!-- PAYMENTS -->
+  <div id="payment" class="section hidden card">
+    <h2>Online Payment</h2>
+    <div class="form">
+      <button class="payment-btn" onclick="alert('UPI Payment Successful ✅')">Pay via UPI</button>
+      <button class="payment-btn" onclick="alert('Net Banking Payment Successful ✅')">Pay via Net Banking</button>
+    </div>
+  </div>
+
+  <!-- REPORT -->
+  <div id="report" class="section hidden card">
+    <h2>Generate Monthly Report</h2>
+    <button onclick="generatePDF()">📄 Generate PDF Report</button>
+  </div>
+</div>
+
+<script>
+let expenses=[], debts=[];
+let incomeData={needs:0,wants:0,savings:0,income:0};
+let expenseChartInstance, incomeChartInstance;
+
+function toggleDarkMode(){ document.body.classList.toggle('dark'); }
+function showSection(id){
+  document.querySelectorAll('.section').forEach(s=>s.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+  document.querySelector('.topbar h1').innerText=id.charAt(0).toUpperCase()+id.slice(1);
+}
+
+// ----- EXPENSES -----
+function addExpense(){
+  let amt=parseFloat(document.getElementById('amount').value);
+  let cat=document.getElementById('category').value;
+  let note=document.getElementById('note').value;
+  if(amt>0){ expenses.push({amt,cat,note}); displayExpenses(); updateExpenseChart(); }
+}
+function displayExpenses(){
+  let list=document.getElementById('expenseList'); list.innerHTML='';
+  expenses.forEach((e,i)=>{
+    list.innerHTML+=`<div class="expense-item"><span>${e.cat}: ₹${e.amt} ${e.note? '('+e.note+')':''}</span>
+    <button onclick="deleteExpense(${i})">Delete</button></div>`;
+  });
+}
+function deleteExpense(i){ expenses.splice(i,1); displayExpenses(); updateExpenseChart(); }
+function updateExpenseChart(){
+  let data={}; expenses.forEach(e=>data[e.cat]=(data[e.cat]||0)+e.amt);
+  let ctx=document.getElementById('expenseChart').getContext('2d');
+  if(expenseChartInstance) expenseChartInstance.destroy();
+  expenseChartInstance=new Chart(ctx,{type:'pie',data:{labels:Object.keys(data),datasets:[{data:Object.values(data),backgroundColor:['#3366ff','#22c55e','#ff9933','#ff3366','#9933ff']}]},options:{responsive:false}});
+}
+
+// ----- DEBTS -----
+function addDebt(){
+  let n=document.getElementById('debtName').value;
+  let a=parseFloat(document.getElementById('debtAmount').value);
+  let d=document.getElementById('debtDate').value;
+  if(n && a>0 && d){ debts.push({n,a,d}); displayDebts(); calculateIncome(); }
+}
+function displayDebts(){
+  let list=document.getElementById('debtList'); list.innerHTML='';
+  let today=new Date().toISOString().split('T')[0];
+  debts.forEach((debt,i)=>{
+    let upcoming=debt.d>=today?'upcoming':'';
+    list.innerHTML+=`<div class="debt-item ${upcoming}"><span>${debt.n}: ₹${debt.a} | Due: ${debt.d}</span><button onclick="deleteDebt(${i})">Delete</button></div>`;
+  });
+}
+function deleteDebt(i){ debts.splice(i,1); displayDebts(); calculateIncome(); }
+
+// ----- INCOME -----
+function calculateIncome(){
+  let income=parseFloat(document.getElementById('incomeVal').value);
+  let nR=parseFloat(document.getElementById('needsRatio').value);
+  let wR=parseFloat(document.getElementById('wantsRatio').value);
+  let sR=parseFloat(document.getElementById('savingsRatio').value);
+  if(isNaN(income)||income<=0) return;
+  if(nR+wR+sR!==100){ alert('Ratios must sum to 100%'); return; }
+  incomeData.income=income;
+  let today=new Date().toISOString().split('T')[0];
+  let debtTotal=debts.filter(d=>d.d>=today).reduce((a,d)=>a+d.a,0);
+  incomeData.needs=income*nR/100;
+  incomeData.wants=Math.max(0,income*wR/100-debtTotal);
+  incomeData.savings=income*sR/100;
+
+  let ctx=document.getElementById('incomeChart').getContext('2d');
+  if(incomeChartInstance) incomeChartInstance.destroy();
+  incomeChartInstance=new Chart(ctx,{type:'pie',data:{labels:['Needs','Wants (after debts)','Savings'],datasets:[{data:[incomeData.needs,incomeData.wants,incomeData.savings],backgroundColor:['#3366ff','#22c55e','#ff9933']}]},options:{responsive:false}});
+
+  let tbl=document.getElementById('incomeTable');
+  tbl.innerHTML=`<tr><th>Category</th><th>Amount (₹)</th></tr>
+  <tr><td>Needs</td><td>${incomeData.needs.toFixed(2)}</td></tr>
+  <tr><td>Wants (after debts)</td><td>${incomeData.wants.toFixed(2)}</td></tr>
+  <tr><td>Savings</td><td>${incomeData.savings.toFixed(2)}</td></tr>
+  <tr><td>Debts inside Wants</td><td>${debtTotal>0? '₹'+debtTotal:'None'}</td></tr>`;
+}
+
+// ----- REPORT -----
+function generatePDF(){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  doc.setFontSize(18); doc.text("Monthly Financial Report",105,15,null,null,"center");
+  doc.setFontSize(12);
+  doc.text(`Date: ${new Date().toLocaleDateString()}`,14,25);
+
+  doc.text(`Total Income: ₹${incomeData.income}`,14,35);
+  doc.text(`Needs: ₹${incomeData.needs.toFixed(2)}`,14,45);
+  doc.text(`Wants (after debts): ₹${incomeData.wants.toFixed(2)}`,14,53);
+  doc.text(`Savings: ₹${incomeData.savings.toFixed(2)}`,14,61);
+
+  let y=75;
+  doc.text("Debts:",14,y); y+=8;
+  if(debts.length===0) doc.text("None",14,y);
+  else debts.forEach(d=>{ doc.text(`${d.n}: ₹${d.a} | Due: ${d.d}`,14,y); y+=8; });
+
+  y+=10; doc.text("Expenses:",14,y); y+=8;
+  if(expenses.length===0) doc.text("None",14,y);
+  else expenses.forEach(e=>{ doc.text(`${e.cat}: ₹${e.amt} ${e.note? '('+e.note+')':''}`,14,y); y+=8; });
+
+  doc.save(`Monthly_Report_${new Date().toLocaleDateString()}.pdf`);
+}
+
+displayExpenses(); displayDebts();
+</script>
+</body>
+</html>
